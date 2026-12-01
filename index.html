@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f4e79">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="שיעורים">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>שיעורים ומבחנים</title>
+<style>
+  :root {
+    --bg: #f4f6f9; --card: #fff; --ink: #1b2430; --muted: #6b7684; --line: #e3e7ed;
+    --brand: #1f4e79; --brand-soft: #e6eef7; --ok: #1e7b4f; --ok-soft: #e4f3ea;
+    --warn: #b26a00; --warn-soft: #fdf1df; --bad: #b3261e; --bad-soft: #fbe7e6;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #11151b; --card: #1a2029; --ink: #e8edf3; --muted: #94a0ae; --line: #2a323d;
+      --brand: #7fb0e0; --brand-soft: #1d2b3a; --ok: #5cc795; --ok-soft: #173326;
+      --warn: #f0b45a; --warn-soft: #3a2c14; --bad: #f08a83; --bad-soft: #3d1c1a; }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.45 -apple-system, "SF Pro Text", "Segoe UI", Arial, sans-serif; }
+  body { padding: env(safe-area-inset-top) 0 calc(88px + env(safe-area-inset-bottom)); }
+  main { max-width: 640px; margin: 0 auto; padding: 16px; }
+  header { display: flex; justify-content: space-between; align-items: flex-start; margin: 8px 0 16px; }
+  h1 { font-size: 26px; margin: 0; }
+  .sub { color: var(--muted); font-size: 14px; }
+  h2 { font-size: 15px; color: var(--muted); font-weight: 600; margin: 24px 4px 8px; display: flex; gap: 8px; align-items: center; }
+  .count { background: var(--line); color: var(--ink); border-radius: 10px; padding: 0 8px; font-size: 13px; }
+  .card { background: var(--card); border-radius: var(--radius); padding: 14px; margin-bottom: 10px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .task { display: flex; gap: 12px; align-items: flex-start; }
+  .check { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line);
+    background: none; cursor: pointer; margin-top: 2px; display: grid; place-items: center; color: #fff; font-size: 16px; }
+  .done .check { background: var(--ok); border-color: var(--ok); }
+  .done .body .txt { text-decoration: line-through; color: var(--muted); }
+  .body { flex: 1; min-width: 0; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .subj { font-weight: 700; }
+  .txt { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0; }
+  .txt.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .pill { font-size: 12px; border-radius: 999px; padding: 2px 9px; background: var(--brand-soft); color: var(--brand); white-space: nowrap; }
+  .pill.bad { background: var(--bad-soft); color: var(--bad); }
+  .pill.warn { background: var(--warn-soft); color: var(--warn); }
+  .pill.ok { background: var(--ok-soft); color: var(--ok); }
+  .exam { border-inline-start: 4px solid var(--brand); }
+  .exam.soon { border-color: var(--warn); }
+  .exam.pending { border-color: var(--muted); border-style: dashed; }
+  .big { font-size: 28px; font-weight: 800; line-height: 1; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .kpi { text-align: center; padding: 12px 6px; }
+  .kpi .big.bad { color: var(--bad); }
+  .empty { color: var(--muted); text-align: center; padding: 18px; }
+  .btn { border: 0; border-radius: 10px; padding: 10px 14px; font: inherit; font-weight: 600; cursor: pointer;
+    background: var(--brand); color: #fff; }
+  .btn.ghost { background: var(--brand-soft); color: var(--brand); }
+  .btn.danger { background: var(--bad-soft); color: var(--bad); }
+  .btn.small { padding: 6px 10px; font-size: 14px; }
+  .actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .fab { position: fixed; bottom: calc(20px + env(safe-area-inset-bottom)); left: 20px; width: 58px; height: 58px;
+    border-radius: 50%; border: 0; background: var(--brand); color: #fff; font-size: 30px;
+    box-shadow: 0 4px 14px rgba(0,0,0,.25); cursor: pointer; }
+  .link { background: none; border: 0; color: var(--brand); font: inherit; cursor: pointer; padding: 0; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 15px; font-weight: 600; margin: 24px 4px 8px; }
+  .banner { border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-bottom: 12px; }
+  .banner.warn { background: var(--warn-soft); color: var(--warn); }
+  .banner.bad { background: var(--bad-soft); color: var(--bad); }
+  /* login */
+  .login { max-width: 320px; margin: 12vh auto 0; text-align: center; }
+  .dots { display: flex; justify-content: center; gap: 12px; margin: 22px 0; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--brand); }
+  .dot.on { background: var(--brand); }
+  .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; direction: ltr; }
+  .pad button { height: 64px; border-radius: 50%; border: 0; background: var(--card); color: var(--ink);
+    font-size: 26px; box-shadow: 0 1px 2px rgba(0,0,0,.08); cursor: pointer; }
+  .err { color: var(--bad); min-height: 22px; margin-top: 10px; }
+  /* sheet */
+  .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: flex-end; z-index: 10; }
+  .sheet { background: var(--card); width: 100%; max-width: 640px; margin: 0 auto; border-radius: 18px 18px 0 0;
+    padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
+  .sheet h3 { margin: 0 0 12px; }
+  label { display: block; font-size: 14px; color: var(--muted); margin: 10px 0 4px; }
+  input, select, textarea { width: 100%; font: inherit; padding: 10px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); }
+  textarea { min-height: 80px; resize: vertical; }
+  .seg { display: flex; background: var(--bg); border-radius: 10px; padding: 3px; }
+  .seg button { flex: 1; border: 0; background: none; padding: 8px; border-radius: 8px; font: inherit; color: var(--muted); cursor: pointer; }
+  .seg button.on { background: var(--card); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .toast { position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg);
+    padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 20; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+"use strict";
+// ── configuration ───────────────────────────────────────────────────────────
+const SUPABASE_URL = "https://udppzrbrnchbtvqkdrfl.supabase.co";
+const SUPABASE_KEY = "sb_publishable_MEO1TOH4EeA919x3uF8ocw_jDV74Ohw";          // public key, safe in the browser
+const DAY_WEIGHT = { 0: 0.25 };                     // JS getDay(): Sunday = 0
+const DAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
+const PLATFORM = { classroom: "קלאסרום", galim: "אתר גלים" };
+
+// ── storage (may be unavailable) ────────────────────────────────────────────
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} },
+};
+let state = { token: store.get("token"), data: null, showAllText: {} };
+
+// ── api ─────────────────────────────────────────────────────────────────────
+async function rpc(fn, args) {
+  const headers = { "apikey": SUPABASE_KEY, "Content-Type": "application/json" };
+  if (!SUPABASE_KEY.startsWith("sb_")) headers.Authorization = "Bearer " + SUPABASE_KEY;
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, { method: "POST", headers, body: JSON.stringify(args) });
+  const body = r.status === 204 ? null : await r.json().catch(() => null);
+  if (!r.ok) {
+    const msg = (body && body.message) || r.statusText;
+    if (msg.includes("unauthorized")) { logout(); }
+    throw new Error(msg);
+  }
+  return body;
+}
+
+// ── dates ───────────────────────────────────────────────────────────────────
+const d = s => { const [y, m, dd] = s.slice(0, 10).split("-").map(Number); return new Date(y, m - 1, dd); };
+const iso = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+const addDays = (x, n) => { const y = new Date(x); y.setDate(y.getDate() + n); return y; };
+const diffDays = (a, b) => Math.round((d(b) - d(a)) / 864e5);
+const dayLabel = s => { const x = d(s); return `יום ${DAYS[x.getDay()]} ${x.getDate()}.${x.getMonth() + 1}`; };
+function relLabel(today, s) {
+  const n = diffDays(today, s);
+  if (n === 0) return "היום";
+  if (n === 1) return "מחר";
+  if (n === -1) return "אתמול";
+  return dayLabel(s);
+}
+function windowLeft(today, due) {                     // weighted afternoons from today until the day before due
+  let total = 0;
+  for (let x = d(today); x < d(due); x = addDays(x, 1)) total += DAY_WEIGHT[x.getDay()] ?? 1;
+  return total;
+}
+const fmtWindow = w => w === 0 ? "אין זמן נוסף" : (w === 1 ? "יום אחד" : `${String(+w.toFixed(2))} ימים`);
+function ago(ts) {
+  if (!ts) return "עדיין לא";
+  const m = Math.round((Date.now() - new Date(ts)) / 60000);
+  if (m < 60) return `לפני ${m} דק'`;
+  const h = Math.round(m / 60);
+  return h < 24 ? `לפני ${h} שע'` : `לפני ${Math.round(h / 24)} ימים`;
+}
+
+// ── helpers ─────────────────────────────────────────────────────────────────
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const $ = sel => document.querySelector(sel);
+function toast(msg) {
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 2200);
+}
+function logout() { store.del("token"); state.token = null; state.data = null; render(); }
+
+// ── classification ──────────────────────────────────────────────────────────
+function taskGroups(data) {
+  const t = data.today, open = data.tasks.filter(x => x.status === "open");
+  const overdue = open.filter(x => x.due_date && x.due_date < t);
+  const now = open.filter(x => !overdue.includes(x) && (!x.target_date || x.target_date <= t));
+  const later = open.filter(x => !overdue.includes(x) && !now.includes(x));
+  const done = data.tasks.filter(x => x.status === "done").sort((a, b) => (b.done_at || "").localeCompare(a.done_at || ""));
+  const byDue = (a, b) => (a.due_date || "9").localeCompare(b.due_date || "9");
+  return { overdue: overdue.sort(byDue), now: now.sort(byDue), later: later.sort(byDue), done };
+}
+function upcomingExams(data, includePending) {
+  return data.exams.filter(e => (includePending || e.status === "confirmed") && (!e.exam_date || e.exam_date >= data.today))
+    .sort((a, b) => (a.exam_date || "0").localeCompare(b.exam_date || "0"));
+}
+
+// ── rendering: pieces ───────────────────────────────────────────────────────
+function taskCard(x, today) {
+  const done = x.status === "done";
+  let due = "";
+  if (x.due_date) {
+    const late = !done && x.due_date < today;
+    const left = windowLeft(today, x.due_date);
+    due = late ? `<span class="pill bad">באיחור · הגשה ${relLabel(today, x.due_date)}</span>`
+               : `<span class="pill ${!done && left <= 1 ? "warn" : ""}">הגשה ${relLabel(today, x.due_date)}</span>`;
+    if (!done && !late && x.target_date && x.target_date > today) due += `<span class="meta">יעד: ${relLabel(today, x.target_date)} · נשאר ${fmtWindow(left)}</span>`;
+  }
+  const plat = PLATFORM[x.platform] ? `<span class="pill ok">${PLATFORM[x.platform]}</span>` : "";
+  const full = state.showAllText[x.id];
+  return `<div class="card task ${done ? "done" : ""}">
+    <button class="check" data-task="${esc(x.id)}" data-status="${done ? "open" : "done"}" aria-label="${done ? "בטל סימון" : "סמן כבוצע"}">${done ? "✓" : ""}</button>
+    <div class="body">
+      <div class="row"><span class="subj">${esc(x.subject)}</span>${plat}${x.source === "manual" ? '<span class="pill">הוסף ידנית</span>' : ""}</div>
+      <div class="txt ${full ? "" : "clamp"}" data-expand="${esc(x.id)}">${esc(x.text)}</div>
+      <div class="row">${due}</div>
+    </div></div>`;
+}
+function examCard(e, today, parent) {
+  const pending = e.status !== "confirmed";
+  let when = '<span class="pill warn">תאריך לא ידוע</span>', soon = false;
+  if (e.exam_date) {
+    const n = diffDays(today, e.exam_date), left = windowLeft(today, e.exam_date);
+    soon = n <= 3;
+    when = `<span class="pill ${soon ? "warn" : ""}">${relLabel(today, e.exam_date)}${n > 1 ? ` · עוד ${n} ימים` : ""}</span>
+            <span class="meta">זמן הכנה: ${fmtWindow(left)}${e.target_date && e.target_date >= today ? ` · לסיים הכנה עד ${relLabel(today, e.target_date)}` : ""}</span>`;
+  }
+  const grade = e.grade != null ? `<span class="pill ok">ציון ${esc(e.grade)}</span>` : "";
+  const material = e.material ? `<details><summary style="margin:8px 0 0;font-size:14px">החומר למבחן</summary><div class="txt">${esc(e.material)}</div></details>` : "";
+  const acts = parent ? `<div class="actions">
+      ${pending ? `<button class="btn small" data-confirm="${e.id}">אישור</button>` : ""}
+      <button class="btn small ghost" data-edit-exam="${e.id}">עריכה</button>
+      <button class="btn small danger" data-dismiss="${e.id}">הסרה</button></div>` : "";
+  return `<div class="card exam ${pending ? "pending" : soon ? "soon" : ""}">
+    <div class="row"><span class="subj">${esc(e.subject || "מקצוע לא ידוע")}</span><span class="pill">${esc(e.kind || "מבחן")}</span>
+      ${e.weight ? `<span class="meta">${esc(e.weight)} מהציון</span>` : ""}${grade}${pending ? '<span class="pill warn">ממתין לאישור</span>' : ""}</div>
+    <div class="row" style="margin-top:6px">${when}</div>${material}${acts}</div>`;
+}
+function syncBanner(data) {
+  const last = data.last_ok_sync;
+  const hours = last ? (Date.now() - new Date(last)) / 36e5 : 999;
+  if (data.last_sync && !data.last_sync.ok) return `<div class="banner bad">הסנכרון האחרון מ-Webtop נכשל. הנתונים עודכנו ${ago(last)}.</div>`;
+  if (hours > 26) return `<div class="banner warn">הנתונים עודכנו ${ago(last)}. המחשב בבית כנראה כבוי.</div>`;
+  return "";
+}
+const section = (title, items, emptyText) =>
+  `<h2>${title}<span class="count">${items.length}</span></h2>${items.length ? items.join("") : `<div class="card empty">${emptyText}</div>`}`;
+
+// ── rendering: screens ──────────────────────────────────────────────────────
+function renderLogin(err = "") {
+  const pin = state.pin || "";
+  $("#app").innerHTML = `<div class="login">
+    <h1>שיעורים ומבחנים</h1><div class="sub">הקלד את הקוד שלך</div>
+    <div class="dots">${[0,1,2,3,4,5].map(i => `<span class="dot ${i < pin.length ? "on" : ""}"></span>`).join("")}</div>
+    <div class="pad">${[1,2,3,4,5,6,7,8,9].map(n => `<button data-digit="${n}">${n}</button>`).join("")}
+      <button data-digit="back">⌫</button><button data-digit="0">0</button><button data-digit="ok">✓</button></div>
+    <div class="err">${esc(err)}</div></div>`;
+}
+function renderKid(data) {
+  const g = taskGroups(data), t = data.today;
+  const exams = upcomingExams(data, false);
+  $("#app").innerHTML = `
+    <header><div><h1>היי איתמר</h1><div class="sub">${dayLabel(t)} · עודכן ${ago(data.last_ok_sync)}</div></div>
+      <button class="link" data-logout>יציאה</button></header>
+    ${syncBanner(data)}
+    ${g.overdue.length ? section("באיחור", g.overdue.map(x => taskCard(x, t)), "") : ""}
+    ${section("מה עושים היום", g.now.map(x => taskCard(x, t)), "אין משימות להיום 🎉")}
+    ${section("מבחנים קרובים", exams.map(e => examCard(e, t, false)), "אין מבחנים קרובים")}
+    ${section("בהמשך", g.later.map(x => taskCard(x, t)), "אין משימות נוספות")}
+    ${g.done.length ? `<details><summary>בוצע לאחרונה (${g.done.length})</summary>${g.done.map(x => taskCard(x, t)).join("")}</details>` : ""}
+    <button class="fab" data-add aria-label="הוספה">+</button>`;
+}
+function renderParent(data) {
+  const g = taskGroups(data), t = data.today;
+  const exams = upcomingExams(data, true);
+  const pending = exams.filter(e => e.status !== "confirmed");
+  const confirmed = exams.filter(e => e.status === "confirmed");
+  const in14 = confirmed.filter(e => e.exam_date && diffDays(t, e.exam_date) <= 14);
+  const soonNoTime = confirmed.filter(e => e.exam_date && windowLeft(t, e.exam_date) < 2);
+  const kpi = (n, label, bad) => `<div class="card kpi"><div class="big ${bad && n ? "bad" : ""}">${n}</div><div class="meta">${label}</div></div>`;
+  $("#app").innerHTML = `
+    <header><div><h1>מעקב איתמר</h1><div class="sub">${dayLabel(t)} · עודכן ${ago(data.last_ok_sync)}</div></div>
+      <button class="link" data-logout>יציאה</button></header>
+    ${syncBanner(data)}
+    <div class="kpis">${kpi(g.now.length + g.later.length + g.overdue.length, "משימות פתוחות")}${kpi(g.overdue.length, "באיחור", true)}
+      ${kpi(in14.length, "מבחנים ב-14 יום")}${kpi(pending.length, "ממתינים לאישור", true)}</div>
+    ${pending.length ? section("מבחנים לאישור", pending.map(e => examCard(e, t, true)), "") : ""}
+    ${g.overdue.length ? section("משימות באיחור", g.overdue.map(x => taskCard(x, t)), "") : ""}
+    ${soonNoTime.length ? section("מבחנים עם מעט זמן הכנה", soonNoTime.map(e => examCard(e, t, true)), "") : ""}
+    ${section("מבחנים קרובים", confirmed.map(e => examCard(e, t, true)), "אין מבחנים קרובים")}
+    ${section("משימות פתוחות", [...g.now, ...g.later].map(x => taskCard(x, t)), "אין משימות פתוחות")}
+    ${g.done.length ? `<details><summary>בוצע ב-7 הימים האחרונים (${g.done.length})</summary>${g.done.map(x => taskCard(x, t)).join("")}</details>` : ""}
+    <button class="fab" data-add aria-label="הוספה">+</button>`;
+}
+function render() {
+  if (!state.token) return renderLogin();
+  if (!state.data) { $("#app").innerHTML = '<div class="empty" style="margin-top:30vh">טוען…</div>'; return; }
+  state.data.role === "parent" ? renderParent(state.data) : renderKid(state.data);
+}
+
+// ── sheets (add / edit) ─────────────────────────────────────────────────────
+function openSheet(exam) {
+  const data = state.data, subjects = [...data.subjects].sort();
+  let mode = exam ? "exam" : "task";
+  const tomorrow = iso(addDays(d(data.today), 1));
+  const bg = document.createElement("div"); bg.className = "sheet-bg";
+  const draw = () => {
+    bg.innerHTML = `<div class="sheet">
+      <h3>${exam ? "עריכת מבחן" : "הוספה"}</h3>
+      ${exam ? "" : `<div class="seg"><button data-mode="task" class="${mode === "task" ? "on" : ""}">משימה</button>
+        <button data-mode="exam" class="${mode === "exam" ? "on" : ""}">מבחן</button></div>`}
+      <label>מקצוע</label><select id="f-subj">${subjects.map(s => `<option ${exam && exam.subject === s ? "selected" : ""}>${esc(s)}</option>`).join("")}</select>
+      ${mode === "exam" ? `<label>סוג</label><select id="f-kind">${["מבחן", "מבדק", "בוחן", "עבודה להגשה"].map(k => `<option ${exam && exam.kind === k ? "selected" : ""}>${k}</option>`).join("")}</select>` : ""}
+      <label>${mode === "exam" ? "תאריך המבחן" : "תאריך הגשה"}</label>
+      <input id="f-date" type="date" value="${exam && exam.exam_date ? exam.exam_date : tomorrow}">
+      <label>${mode === "exam" ? "חומר למבחן" : "מה צריך לעשות"}</label>
+      <textarea id="f-text">${exam ? esc(exam.material || "") : ""}</textarea>
+      <div class="actions"><button class="btn" data-save>שמירה</button><button class="btn ghost" data-close>ביטול</button></div></div>`;
+  };
+  draw();
+  bg.addEventListener("click", async ev => {
+    const b = ev.target.closest("button");
+    if (ev.target === bg || (b && b.dataset.close !== undefined)) return bg.remove();
+    if (b && b.dataset.mode) { mode = b.dataset.mode; draw(); return; }
+    if (b && b.dataset.save !== undefined) {
+      const subj = $("#f-subj").value, date = $("#f-date").value, text = $("#f-text").value.trim();
+      if (!date) return toast("צריך לבחור תאריך");
+      try {
+        if (mode === "task") {
+          if (!text) return toast("צריך לכתוב מה המשימה");
+          await rpc("app_add_task", { p_token: state.token, p_subject: subj, p_text: text, p_due: date });
+        } else {
+          await rpc("app_save_exam", { p_token: state.token, p_id: exam ? exam.id : null, p_subject: subj,
+            p_kind: $("#f-kind").value, p_date: date, p_material: text || null });
+        }
+        bg.remove(); toast("נשמר"); await load();
+      } catch (e) { toast("השמירה נכשלה"); }
+    }
+  });
+  document.body.appendChild(bg);
+}
+
+// ── events ──────────────────────────────────────────────────────────────────
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("button, [data-expand]");
+  if (!b) return;
+  const ds = b.dataset;
+  if (ds.digit) {
+    let pin = state.pin || "";
+    if (ds.digit === "back") pin = pin.slice(0, -1);
+    else if (ds.digit !== "ok" && pin.length < 8) pin += ds.digit;
+    state.pin = pin;
+    if (ds.digit === "ok" || pin.length === 6) return login(pin);
+    return renderLogin();
+  }
+  if (ds.expand) { state.showAllText[ds.expand] = !state.showAllText[ds.expand]; return render(); }
+  if (ds.logout !== undefined) return logout();
+  if (ds.add !== undefined) return openSheet(null);
+  if (ds.task) {
+    const t = state.data.tasks.find(x => x.id === ds.task);
+    const prev = t.status; t.status = ds.status; t.done_at = ds.status === "done" ? new Date().toISOString() : null; render();
+    try { await rpc("app_set_task", { p_token: state.token, p_id: ds.task, p_status: ds.status }); }
+    catch { t.status = prev; render(); toast("לא נשמר, נסה שוב"); }
+    return;
+  }
+  const exam = id => state.data.exams.find(e => e.id === id);
+  if (ds.editExam) return openSheet(exam(ds.editExam));
+  if (ds.confirm) {
+    const e = exam(ds.confirm);
+    if (!e.exam_date || !e.subject) return openSheet(e);
+    await rpc("app_save_exam", { p_token: state.token, p_id: e.id, p_subject: e.subject, p_kind: e.kind, p_date: e.exam_date, p_material: e.material });
+    toast("אושר"); return load();
+  }
+  if (ds.dismiss) { await rpc("app_dismiss_exam", { p_token: state.token, p_id: ds.dismiss }); toast("הוסר"); return load(); }
+});
+
+async function login(pin) {
+  state.pin = "";
+  try {
+    const r = await rpc("app_login", { p_pin: pin });
+    if (!r.ok) return renderLogin(r.locked ? "יותר מדי ניסיונות. נסה שוב בעוד רבע שעה." : "קוד שגוי");
+    state.token = r.token; store.set("token", r.token); await load();
+  } catch { renderLogin("אין חיבור. נסה שוב."); }
+}
+async function load() {
+  if (!state.token) return render();
+  try { state.data = await rpc("app_data", { p_token: state.token }); }
+  catch (e) { if (!state.token) return; $("#app").innerHTML = `<div class="card empty" style="margin-top:20vh">אין חיבור כרגע.<br><button class="btn" style="margin-top:12px" onclick="load()">נסה שוב</button></div>`; return; }
+  render();
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && state.token) load(); });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+render(); load();
+</script>
+</body>
+</html>
