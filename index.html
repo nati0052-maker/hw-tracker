@@ -104,6 +104,7 @@
 // ── configuration ───────────────────────────────────────────────────────────
 const SUPABASE_URL = "https://udppzrbrnchbtvqkdrfl.supabase.co";
 const SUPABASE_KEY = "sb_publishable_MEO1TOH4EeA919x3uF8ocw_jDV74Ohw";          // public key, safe in the browser
+const VAPID_PUBLIC = "BLVnilMTZEcZ8A5tVg6jp915TOg5njNCxDAgguNKoHUtF2qZTy6MBB0pbUTwArq45XBqN4uBJ5DlW_DrIvKEEuQ";
 const DAY_WEIGHT = { 0: 0.25 };                     // JS getDay(): Sunday = 0
 const DAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
 const PLATFORM = { classroom: "קלאסרום", galim: "אתר גלים" };
@@ -179,6 +180,40 @@ function toast(msg) {
   document.body.appendChild(t); setTimeout(() => t.remove(), 2200);
 }
 function logout() { store.del("token"); state.token = null; state.data = null; render(); }
+
+// ── push notifications ──────────────────────────────────────────────────────
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+function pushStatus() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return isIOS && !standalone ? "open-from-icon" : "unsupported";
+  if (Notification.permission === "denied") return "denied";
+  return Notification.permission === "granted" && store.get("push_ok") === "1" ? "on" : "off";
+}
+const b64u = s => { const p = "=".repeat((4 - s.length % 4) % 4); const r = atob((s + p).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(r, c => c.charCodeAt(0)); };
+async function savePushSubscription() {
+  const reg = await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription()) ||
+              (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUBLIC) }));
+  const j = sub.toJSON();
+  await rpc("app_save_push", { p_token: state.token, p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+  store.set("push_ok", "1");
+}
+async function enablePush() {
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") { toast("ההתראות לא אושרו"); return render(); }
+    await savePushSubscription(); toast("ההתראות הופעלו"); render();
+  } catch (e) { toast("הפעלת ההתראות נכשלה"); }
+}
+function pushBanner() {
+  const st = pushStatus();
+  if (st === "on" || st === "unsupported") return "";
+  if (st === "open-from-icon") return `<div class="banner warn">כדי לקבל התראות, פתח את האפליקציה מהאייקון במסך הבית.</div>`;
+  if (st === "denied") return `<div class="banner warn">ההתראות חסומות. אפשר להפעיל אותן בהגדרות האייפון: התראות, ואז שיעורים.</div>`;
+  return `<div class="card row" style="justify-content:space-between"><span>קבלת תזכורות על משימות ומבחנים</span>
+    <button class="btn small" data-push>הפעלת התראות</button></div>`;
+}
 
 // ── classification ──────────────────────────────────────────────────────────
 function taskGroups(data) {
@@ -262,7 +297,7 @@ function renderKid(data) {
   $("#app").innerHTML = `
     <header><div><h1>היי איתמר</h1><div class="sub">${dayLabel(t)} · עודכן ${ago(data.last_ok_sync)}</div></div>
       <button class="link" data-logout>יציאה</button></header>
-    ${syncBanner(data)}
+    ${syncBanner(data)}${pushBanner()}
     ${g.overdue.length ? section("באיחור", g.overdue.map(x => taskCard(x, t)), "") : ""}
     ${section("מה עושים היום", g.now.map(x => taskCard(x, t)), "אין משימות להיום 🎉")}
     ${section("מבחנים קרובים", exams.map(e => examCard(e, t, false)), "אין מבחנים קרובים")}
@@ -281,7 +316,7 @@ function renderParent(data) {
   $("#app").innerHTML = `
     <header><div><h1>מעקב איתמר</h1><div class="sub">${dayLabel(t)} · עודכן ${ago(data.last_ok_sync)}</div></div>
       <button class="link" data-logout>יציאה</button></header>
-    ${syncBanner(data)}
+    ${syncBanner(data)}${pushBanner()}
     <div class="kpis">${kpi(g.now.length + g.later.length + g.overdue.length, "משימות פתוחות")}${kpi(g.overdue.length, "באיחור", true)}
       ${kpi(in14.length, "מבחנים ב-14 יום")}${kpi(pending.length, "ממתינים לאישור", true)}</div>
     ${pending.length ? section("מבחנים לאישור", pending.map(e => examCard(e, t, true)), "") : ""}
@@ -356,6 +391,7 @@ document.addEventListener("click", async ev => {
   if (ds.expand) { state.showAllText[ds.expand] = !state.showAllText[ds.expand]; return render(); }
   if (ds.logout !== undefined) return logout();
   if (ds.add !== undefined) return openSheet(null);
+  if (ds.push !== undefined) return enablePush();
   if (ds.task) {
     const t = state.data.tasks.find(x => x.id === ds.task);
     const prev = t.status; t.status = ds.status; t.done_at = ds.status === "done" ? new Date().toISOString() : null; render();
@@ -384,6 +420,7 @@ async function login(pin) {
 }
 async function load() {
   if (!state.token) return render();
+  if (pushStatus() === "on") savePushSubscription().catch(() => {});   // keep the subscription current
   try { state.data = await rpc("app_data", { p_token: state.token }); }
   catch (e) { if (!state.token) return; $("#app").innerHTML = `<div class="card empty" style="margin-top:20vh">אין חיבור כרגע.<br><button class="btn" style="margin-top:12px" onclick="load()">נסה שוב</button></div>`; return; }
   render();
