@@ -108,12 +108,26 @@ const DAY_WEIGHT = { 0: 0.25 };                     // JS getDay(): Sunday = 0
 const DAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
 const PLATFORM = { classroom: "קלאסרום", galim: "אתר גלים" };
 
-// ── storage (may be unavailable) ────────────────────────────────────────────
-const store = {
-  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
-  del(k) { try { localStorage.removeItem(k); } catch {} },
+// ── storage: the login token is kept in three places so iOS does not lose it ─
+const idb = {
+  open() { return new Promise((ok, no) => { const r = indexedDB.open("hw", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); },
+  async get(k) { try { const db = await idb.open(); return await new Promise(ok => {
+    const q = db.transaction("kv").objectStore("kv").get(k); q.onsuccess = () => ok(q.result ?? null); q.onerror = () => ok(null); }); } catch { return null; } },
+  async set(k, v) { try { const db = await idb.open(); const t = db.transaction("kv", "readwrite");
+    v == null ? t.objectStore("kv").delete(k) : t.objectStore("kv").put(v, k); } catch {} },
 };
+const cookie = {
+  get(k) { const m = document.cookie.match(new RegExp("(?:^|; )" + k + "=([^;]+)")); return m ? decodeURIComponent(m[1]) : null; },
+  set(k, v) { document.cookie = `${k}=${encodeURIComponent(v)}; max-age=31536000; path=/; SameSite=Lax; Secure`; },
+  del(k) { document.cookie = `${k}=; max-age=0; path=/`; },
+};
+const store = {
+  get(k) { try { return localStorage.getItem(k) || cookie.get(k); } catch { return cookie.get(k); } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} cookie.set(k, v); idb.set(k, v); },
+  del(k) { try { localStorage.removeItem(k); } catch {} cookie.del(k); idb.set(k, null); },
+};
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 let state = { token: store.get("token"), data: null, showAllText: {} };
 
 // ── api ─────────────────────────────────────────────────────────────────────
@@ -376,7 +390,11 @@ async function load() {
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && state.token) load(); });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-render(); load();
+(async () => {
+  if (!state.token) { const t = await idb.get("token"); if (t) { state.token = t; store.set("token", t); } }
+  else store.set("token", state.token);              // re-save everywhere on each start
+  render(); load();
+})();
 </script>
 </body>
 </html>
