@@ -26,7 +26,7 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--ink);
     font: 16px/1.45 -apple-system, "SF Pro Text", "Segoe UI", Arial, sans-serif; }
-  body { padding: env(safe-area-inset-top) 0 calc(88px + env(safe-area-inset-bottom)); }
+  body { padding: env(safe-area-inset-top) 0 calc(150px + env(safe-area-inset-bottom)); }
   main { max-width: 640px; margin: 0 auto; padding: 16px; }
   header { display: flex; justify-content: space-between; align-items: flex-start; margin: 8px 0 16px; }
   h1 { font-size: 26px; margin: 0; }
@@ -64,7 +64,19 @@
   .btn.danger { background: var(--bad-soft); color: var(--bad); }
   .btn.small { padding: 6px 10px; font-size: 14px; }
   .actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-  .fab { position: fixed; bottom: calc(20px + env(safe-area-inset-bottom)); left: 20px; width: 58px; height: 58px;
+  .nav { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: var(--card); border-top: 1px solid var(--line);
+    padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
+  .nav button { flex: 1; border: 0; background: none; font: inherit; font-size: 13px; color: var(--muted); padding: 8px 0 10px; cursor: pointer; }
+  .nav button .ico { display: block; font-size: 20px; line-height: 1.2; }
+  .nav button.on { color: var(--brand); font-weight: 700; }
+  .grade-card { display: flex; gap: 12px; align-items: center; }
+  .grade-num { flex: none; width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center;
+    font-size: 22px; font-weight: 800; background: var(--brand-soft); color: var(--brand); }
+  .grade-num.hi { background: var(--ok-soft); color: var(--ok); }
+  .grade-num.lo { background: var(--warn-soft); color: var(--warn); }
+  .avgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+  .avg { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; }
+  .fab { position: fixed; bottom: calc(76px + env(safe-area-inset-bottom)); left: 20px; width: 58px; height: 58px;
     border-radius: 50%; border: 0; background: var(--brand); color: #fff; font-size: 30px;
     box-shadow: 0 4px 14px rgba(0,0,0,.25); cursor: pointer; }
   .link { background: none; border: 0; color: var(--brand); font: inherit; cursor: pointer; padding: 0; }
@@ -129,7 +141,7 @@ const store = {
   del(k) { try { localStorage.removeItem(k); } catch {} cookie.del(k); idb.set(k, null); },
 };
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-let state = { token: store.get("token"), data: null, showAllText: {} };
+let state = { token: store.get("token"), data: null, showAllText: {}, view: "tasks" };
 
 // ── api ─────────────────────────────────────────────────────────────────────
 async function rpc(fn, args) {
@@ -303,7 +315,7 @@ function renderKid(data) {
     ${section("מבחנים קרובים", exams.map(e => examCard(e, t, false)), "אין מבחנים קרובים")}
     ${section("בהמשך", g.later.map(x => taskCard(x, t)), "אין משימות נוספות")}
     ${g.done.length ? `<details><summary>בוצע לאחרונה (${g.done.length})</summary>${g.done.map(x => taskCard(x, t)).join("")}</details>` : ""}
-    <button class="fab" data-add aria-label="הוספה">+</button>`;
+    <button class="fab" data-add aria-label="הוספה">+</button>${navBar()}`;
 }
 function renderParent(data) {
   const g = taskGroups(data), t = data.today;
@@ -325,11 +337,41 @@ function renderParent(data) {
     ${section("מבחנים קרובים", confirmed.map(e => examCard(e, t, true)), "אין מבחנים קרובים")}
     ${section("משימות פתוחות", [...g.now, ...g.later].map(x => taskCard(x, t)), "אין משימות פתוחות")}
     ${g.done.length ? `<details><summary>בוצע ב-7 הימים האחרונים (${g.done.length})</summary>${g.done.map(x => taskCard(x, t)).join("")}</details>` : ""}
-    <button class="fab" data-add aria-label="הוספה">+</button>`;
+    <button class="fab" data-add aria-label="הוספה">+</button>${navBar()}`;
+}
+function navBar() {
+  const b = (v, ico, label) => `<button data-view="${v}" class="${state.view === v ? "on" : ""}"><span class="ico">${ico}</span>${label}</button>`;
+  return `<nav class="nav">${b("tasks", "📋", "משימות ומבחנים")}${b("grades", "📊", "ציונים")}</nav>`;
+}
+function renderGrades(data) {
+  const grades = data.grades || [];
+  const recent = Date.now() - 3 * 864e5;
+  const bySubject = {};
+  for (const g of grades) if (g.grade != null) (bySubject[g.subject] ||= []).push(Number(g.grade));
+  const avgs = Object.entries(bySubject).map(([s, v]) => [s, v.reduce((a, b) => a + b, 0) / v.length, v.length])
+    .sort((a, b) => a[0].localeCompare(b[0], "he"));
+  const cls = n => n >= 90 ? "hi" : n < 70 ? "lo" : "";
+  const card = g => `<div class="card grade-card">
+      <div class="grade-num ${g.grade != null ? cls(Number(g.grade)) : ""}">${g.grade != null ? esc(g.grade) : "–"}</div>
+      <div class="body">
+        <div class="row"><span class="subj">${esc(g.subject)}</span><span class="pill">${esc(g.type || "")}</span>
+          ${g.first_seen_at && new Date(g.first_seen_at) > recent ? '<span class="pill ok">חדש</span>' : ""}</div>
+        <div class="txt">${esc(g.title || "")}</div>
+        <div class="meta">${g.event_date ? dayLabel(g.event_date) : ""}${g.weight ? ` · משקל ${esc(g.weight)}` : ""}</div>
+      </div></div>`;
+  $("#app").innerHTML = `
+    <header><div><h1>ציונים</h1><div class="sub">${grades.length} הערכות · עודכן ${ago(data.last_ok_sync)}</div></div>
+      <button class="link" data-logout>יציאה</button></header>
+    ${avgs.length ? `<h2>ממוצע לפי מקצוע</h2><div class="avgs">${avgs.map(([s, a, n]) =>
+      `<div class="card avg"><span><b>${esc(s)}</b><br><span class="meta">${n} הערכות</span></span><span class="big" style="font-size:22px">${Math.round(a)}</span></div>`).join("")}</div>` : ""}
+    <h2>כל הציונים<span class="count">${grades.length}</span></h2>
+    ${grades.length ? grades.map(card).join("") : '<div class="card empty">עדיין אין ציונים</div>'}
+    ${navBar()}`;
 }
 function render() {
   if (!state.token) return renderLogin();
   if (!state.data) { $("#app").innerHTML = '<div class="empty" style="margin-top:30vh">טוען…</div>'; return; }
+  if (state.view === "grades") return renderGrades(state.data);
   state.data.role === "parent" ? renderParent(state.data) : renderKid(state.data);
 }
 
@@ -392,6 +434,7 @@ document.addEventListener("click", async ev => {
   if (ds.logout !== undefined) return logout();
   if (ds.add !== undefined) return openSheet(null);
   if (ds.push !== undefined) return enablePush();
+  if (ds.view) { state.view = ds.view; window.scrollTo(0, 0); return render(); }
   if (ds.task) {
     const t = state.data.tasks.find(x => x.id === ds.task);
     const prev = t.status; t.status = ds.status; t.done_at = ds.status === "done" ? new Date().toISOString() : null; render();
