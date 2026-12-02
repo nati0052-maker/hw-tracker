@@ -341,7 +341,7 @@ function renderParent(data) {
 }
 function navBar() {
   const b = (v, ico, label) => `<button data-view="${v}" class="${state.view === v ? "on" : ""}"><span class="ico">${ico}</span>${label}</button>`;
-  return `<nav class="nav">${b("tasks", "📋", "משימות ומבחנים")}${b("grades", "📊", "ציונים")}</nav>`;
+  return `<nav class="nav">${b("tasks", "📋", "משימות ומבחנים")}${b("grades", "📊", "ציונים")}${b("events", "📌", "אירועים")}</nav>`;
 }
 function renderGrades(data) {
   const grades = data.grades || [];
@@ -368,10 +368,38 @@ function renderGrades(data) {
     ${grades.length ? grades.map(card).join("") : '<div class="card empty">עדיין אין ציונים</div>'}
     ${navBar()}`;
 }
+const EVENT_STYLE = { "חיסור": "", "איחור": "warn", "אי הבאת ציוד": "warn", "הפרעה": "bad", "אי לקיחת חלק פעיל בשיעור": "warn" };
+function renderEvents(data) {
+  const events = data.events || [];
+  const recent = Date.now() - 3 * 864e5;
+  const counts = {};
+  for (const e of events) counts[e.event_type] = (counts[e.event_type] || 0) + 1;
+  const absenceDays = new Set(events.filter(e => e.event_type === "חיסור").map(e => e.event_date)).size;
+  const byDate = {};
+  for (const e of events) (byDate[e.event_date] ||= []).push(e);
+  const pillCls = t => EVENT_STYLE[t] ?? (/חיזוק|שבח|מצוינ/.test(t) ? "ok" : "");
+  const item = e => `<div class="row" style="justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)">
+      <span><span class="pill ${pillCls(e.event_type)}">${esc(e.event_type)}</span> <b>${esc(e.subject || "")}</b>
+        <span class="meta">שיעור ${esc(e.hour_num ?? "")}${e.remark ? ` · ${esc(e.remark)}` : ""}</span></span>
+      <span>${e.is_justified ? '<span class="pill ok">מוצדק</span>' : ""}${e.first_seen_at && new Date(e.first_seen_at) > recent ? ' <span class="pill ok">חדש</span>' : ""}</span></div>`;
+  $("#app").innerHTML = `
+    <header><div><h1>אירועים</h1><div class="sub">חיסורים, ציוד והתנהגות · עודכן ${ago(data.last_ok_sync)}</div></div>
+      <button class="link" data-logout>יציאה</button></header>
+    ${events.length ? `<h2>סיכום</h2><div class="avgs">
+      <div class="card avg"><span><b>ימי חיסור</b><br><span class="meta">${counts["חיסור"] || 0} שיעורים</span></span><span class="big" style="font-size:22px">${absenceDays}</span></div>
+      ${Object.entries(counts).filter(([t]) => t !== "חיסור").map(([t, n]) =>
+        `<div class="card avg"><span><b>${esc(t)}</b></span><span class="big" style="font-size:22px">${n}</span></div>`).join("")}</div>` : ""}
+    <h2>לפי תאריך<span class="count">${events.length}</span></h2>
+    ${events.length ? Object.keys(byDate).sort().reverse().map(dt =>
+      `<div class="card"><div class="subj" style="margin-bottom:4px">${dayLabel(dt)}</div>${byDate[dt].map(item).join("")}</div>`).join("")
+      : '<div class="card empty">אין אירועים</div>'}
+    ${navBar()}`;
+}
 function render() {
   if (!state.token) return renderLogin();
   if (!state.data) { $("#app").innerHTML = '<div class="empty" style="margin-top:30vh">טוען…</div>'; return; }
   if (state.view === "grades") return renderGrades(state.data);
+  if (state.view === "events") return renderEvents(state.data);
   state.data.role === "parent" ? renderParent(state.data) : renderKid(state.data);
 }
 
